@@ -1,0 +1,65 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Local IDE and agent state
+.idea/
+.vscode/
+.claude/
+.comate/
+CLAUDE.md
+*.swp
+*.swo
+.DS_Store
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Data cache and local datasets
+data_cache/
+*.parquet
+*.pkl
+*.pickle
+
+# Evolution outputs and logs
+openevolve_etf_output/
+bak.eft_output/
+_archived_evolution_outputs/
+_backups/
+output*/
+*.log
+failure_traces.jsonl
+llm_generation_traces.jsonl
+
+# Daily signal runtime outputs
+daily_signal_reports/
+daily_signal_state.json
+
+# Knowledge base runtime state
+knowledge_base/kb_store.db
+knowledge_base/kb_store.db.*
+knowledge_base/kb_embeddings.npy
+knowledge_base/kb_embeddings.npy.*
+knowledge_base/kb_embedding_ids.json
+knowledge_base/kb_embedding_ids.json.*
+knowledge_base/kb_embeddings.lock
+knowledge_base/expert_cache.db
+knowledge_base/backups/
+knowledge_base/*.bak.*
+knowledge_base_etf/*.db
+knowledge_base_etf/*.jsonl
+
+# Local progress and task notes
+findings.md
+progress.md
+task_plan.md
+IMPLEMENTATION_PLAN.md

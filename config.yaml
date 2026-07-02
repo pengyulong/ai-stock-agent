@@ -1,0 +1,211 @@
+# A股ETF策略自动演化配置
+
+# Tushare 配置
+tushare_token: "${TUSHARE_TOKEN}"
+
+# 语言设置
+language: python
+max_code_length: 8192
+
+# 探索性变异：每8次迭代强制创新
+exploration_interval: 8
+
+# 岛屿分化策略（6个岛，每个专攻一个方向）
+island_hints:
+  - "【因子方向：弱趋势软门控】当 ETF 自身 momentum_20d/60d 转弱、ma20_bias 走低且 volatility_20d 升高时，降低分数。"
+  - "【因子方向：资金流确认】探索 share_chg_pct 与 momentum_20d/60d 共振，过滤价格上涨但资金确认不足的标的。"
+  - "【因子方向：风险调整动量】探索 momentum_20d/60d 扣减 volatility_20d/60d、amplitude 和 vol_ratio 风险后的排序分数。"
+  - "【因子方向：低波防御排序】探索趋势未明显走弱时，优先选择 volatility_20d/60d 和 amplitude_ma5 更温和的 ETF。"
+  - "【因子方向：过热/修复】探索 ma20_bias/ma60_bias、nav_premium 极端值的过热回避，以及趋势未破坏时的折价修复机会。"
+  - "【因子方向：复合稳健探索】自由组合 5-8 个已有 features，避免复制高分模板，寻找短小、稳定、可解释的新因子表达式。"
+
+# 每个岛的独立种子代码（island 0 使用 initial_strategy.py，留空则 clone）
+island_seeds:
+  - ""                                      # island 0: 使用 initial_strategy.py
+  - "seeds/island1_flow_confirm.py"         # island 1: 资金流确认
+  - "seeds/island2_risk_adj_mom.py"         # island 2: 风险调整动量
+  - "seeds/island3_low_vol_defense.py"      # island 3: 低波防御
+  - "seeds/island4_overheat_repair.py"      # island 4: 过热修复
+  - "seeds/island5_composite.py"            # island 5: 复合稳健
+
+# LLM 配置
+llm:
+  models:
+    - name: "${DEEPSEEK_FAST_MODEL_NAME}"
+      weight: 1.0
+      api_key: "${DEEPSEEK_API_KEY}"
+      api_base: "https://api.deepseek.com/v1"
+  temperature: 0.85
+  max_tokens: 8192
+  retries: 3
+  timeout: 600
+
+# 数据库配置 (MAP-Elites + 岛屿模型)
+database:
+  population_size: 60
+  num_islands: 6
+  migration_interval: 60
+  exploration_ratio: 0.35
+  exploitation_ratio: 0.35
+
+  # MAP-Elites 特征维度
+  feature_dimensions:
+    - "avg_calmar"           # 平均Calmar比率
+    - "worst_year_return"    # 最差年收益
+    - "avg_trades_per_year"  # 平均交易频次
+    - "consistency"          # 一致性（年度波动小）
+  feature_bins: 5
+
+  # 因子行为多样性惩罚（island内截面rank相关性）
+  diversity:
+    enabled: true
+    dead_zone: 0.7
+    max_penalty: 0.15
+    reference_top_n: 10
+
+# 评估器配置
+evaluator:
+  timeout: 600              # 6折CV + 快速预评估
+  parallel_evaluations: 6
+  cascade_evaluation: false
+
+# 提示配置
+prompt:
+  num_top_programs: 3
+  num_diverse_programs: 2
+  include_artifacts: false
+  template_dir: "./prompts"
+  system_message: "system_message"
+
+# 进化配置
+diff_based_evolution: true
+
+# 检查点
+checkpoint_interval: 20
+
+# 知识库配置
+knowledge_base:
+  enabled: true
+  module_dir: "./knowledge_base"
+  db_path: "./knowledge_base/kb_store.db"
+  seed_file: "./knowledge_base/seed_knowledge.json"
+  retrieval_top_k: 5
+  rule_filter_min_candidates: 8
+  writeback_threshold: 0.05
+  writeback_abs_threshold: 0.03
+  use_llm_summary: true
+  embedding_local_url: "http://10.153.108.18:8190/llm_service/embedding"
+  embedding_model: "local-bge"
+  embedding_dim: 768
+  feedback_threshold: 0.0
+  pruning_enabled: true
+  pruning_min_retrievals: 3
+  pruning_max_consecutive_failures: 5
+  pruning_min_quality_score: 0.1
+  # 负面知识自动录入
+  negative_feedback_enabled: true
+  negative_feedback_threshold: 0.02
+  negative_feedback_max_per_category: 3
+
+# Expert Advisor 配置（专家监督模式）
+expert_advisor:
+  enabled: false
+  trigger_mode: "both"      # stagnation + after_pruning 均触发
+  llm:
+    model: "${DEEPSEEK_FAST_MODEL_NAME}"
+    api_key: "${DEEPSEEK_API_KEY}"
+    api_base: "https://api.deepseek.com/v1"
+    temperature: 0.7
+    max_tokens: 4096
+  trigger_conditions:
+    stagnation_rounds: 12   # 12轮无进步触发专家介入
+    after_pruning: true     # 知识库剪枝后也触发
+    max_frequency: 30       # 最多每30轮介入一次
+  tools:
+    market_regime:
+      enabled: true
+      description: "分析当前市场环境(牛/熊/震荡)，为策略方向提供建议"
+    academic_paper:
+      enabled: true
+      max_results: 5
+      description: "检索量化策略相关学术论文，提供新思路"
+    web_search:
+      enabled: true
+      # provider_order 可选：["exa", "tavily", "baidu"]。
+      # Exa/Tavily 使用 .env 中 API key；未配置或无结果时自动降级到 Baidu。
+      provider_order: ["exa", "tavily", "baidu"]
+      max_results: 3
+      description: "搜索最新的A股ETF策略研究和市场分析"
+      tavily:
+        enabled: true
+        api_key: "${TAVILY_API_KEY}"
+        endpoint: "https://api.tavily.com/search"
+        max_results: 5
+        search_depth: "basic"
+        topic: "finance"
+        include_raw_content: false
+        include_domains: []
+        exclude_domains: []
+        timeout: 30
+        content_max_chars: 1200
+      exa:
+        enabled: true
+        api_key: "${EXA_API_KEY}"
+        endpoint: "https://api.exa.ai/search"
+        max_results: 5
+        type: "auto"
+        category: ""
+        include_domains: []
+        exclude_domains: []
+        timeout: 30
+        text_max_characters: 1200
+      baidu:
+        enabled: true
+        max_results: 3
+        timeout: 15
+    failure_analysis:
+      enabled: true
+      description: "分析近期失败策略的共性问题，避免重复犯错"
+  # 专家介入时的额外上下文
+  context:
+    target_return: "25%年化"
+    max_drawdown: "15%"
+    instrument: "A股行业ETF/宽基ETF"
+    cv_period: "2019-2024年6折CV"
+    stress_samples: "快速预评估压力样本；不要把固定年份当作牛熊规避规则，优先使用 momentum、ma*_bias、volatility、amplitude、share_chg_pct 等特征状态代理"
+  cache:
+    db_path: "./knowledge_base_etf/expert_cache.db"
+    ttl_seconds: 604800     # 7天缓存
+  max_entries_per_run: 5
+  dedup:
+    enabled: true
+    intent_novelty_enabled: true
+    duplicate_similarity: 0.95
+    merge_similarity: 0.82
+    intent_duplicate_similarity: 0.92
+    min_tag_overlap: 0.6
+    max_query_rewrites: 2
+  agent_loop:
+    enabled: true
+    trace_path: "./knowledge_base_etf/expert_advisor_traces.jsonl"
+    react_enabled: true
+    template_dir: "./knowledge_base/expert_templates"
+    max_steps: 8
+    max_search_actions: 4
+    react_temperature: 0.2
+    react_max_tokens: 1400
+    max_search_rounds: 2
+    max_queries_per_round: 3
+    max_results_per_query: 3
+    min_accepted_evidence: 2
+    max_evidence_for_synthesis: 6
+    planner_temperature: 0.4
+    planner_max_tokens: 1600
+    synthesis_temperature: 0.3
+    synthesis_max_tokens: 3000
+    evaluator:
+      accept_threshold: 0.70
+      marginal_threshold: 0.45
+      content_max_chars: 1800
+      temperature: 0.1
+      max_tokens: 1200

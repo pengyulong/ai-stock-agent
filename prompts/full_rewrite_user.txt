@@ -1,0 +1,65 @@
+## 本轮目标
+
+必须以当前代码未使用或未充分使用的核心逻辑为主干，重新设计 ETF 横截面特征工程结构；输出 5-8 个有预测力、可解释的自定义因子列，由固定框架使用 LGBMRanker 学习组合权重并完成 ETF 排序。不可只沿用当前公式做简单系数调参。优先提升 `combined_score`，核心是提高 Calmar、降低回撤拖累、提升盈利年份稳定性；平均年化收益只在风控不明显恶化时作为辅助目标。
+
+## 当前表现诊断
+
+| 指标 | 当前值 | 关注点 |
+|------|--------|--------|
+| 综合评分 | {{ fitness_score }} | 主优化目标 |
+| 平均Calmar | {{ avg_calmar }} | 越高越好 |
+| 最大回撤 | {{ worst_drawdown }} | 控制下行风险 |
+| 最差年收益 | {{ worst_year }} | 避免单年严重拖累 |
+| 盈利年份数 | {{ profitable_folds }}/6 | 提升年度稳定性 |
+| 平均年化收益 | {{ avg_return }} | 在风控不恶化时提升 |
+
+{% if sections.fold_results %}
+## 各年度表现
+
+{{ sections.fold_results }}
+{% endif %}
+{% if sections.has_failure_feedback %}
+## 最近失败反馈
+
+{{ sections.failure_feedback }}
+
+如果这里列出了失败，请优先避免相同错误。常见失败：非法语法、未定义变量。
+{% endif %}
+{% if sections.competition %}
+## 竞争态势
+
+{{ sections.competition }}
+
+注意：超过这个阈值不是目的本身，本轮需要结构性突破，而不是只做小幅系数调参。
+{% endif %}
+{% if sections.island_hint %}
+## 本岛探索提示
+
+{{ sections.island_hint }}
+{% endif %}
+
+## 选择一个主干逻辑，再配 1 个辅助确认
+
+不要试图把所有信号塞进一个函数。请先选择一个当前 `compute_features(raw_features)` 未使用或未充分使用的核心逻辑作为主干，再最多加入 1 个辅助确认：
+
+1. **状态门控趋势**：先判断趋势稳定/过热/修复三种状态，再为不同状态设置不同动量权重。
+2. **乘法风险缩放**：用波动、振幅、乖离生成 0.6–1.2 左右的风险缩放系数，而不是简单加减惩罚。
+3. **跨周期确认**：只有 `momentum_60d` 与 `momentum_20d` 同向时强化趋势；背离时降低短期信号权重。
+4. **修复优先结构**：中期趋势未坏且 `ma20_bias`/`ma60_bias` 小幅负乖离时，把回撤修复作为主机会。
+5. **资金流弱确认**：`share_chg_pct` 只在趋势和风险状态同时支持时小幅确认，不能单独主导。
+
+{% if sections.knowledge_base %}
+## 知识库参考（可选，不是模板）
+
+{{ sections.knowledge_base }}
+{% endif %}
+
+## 当前特征工程代码（用于对比问题，不要当模板续写）
+
+```python
+{{ current_program }}
+```
+
+## 最终输出
+
+只输出一个 `python` 代码块；代码块前后不得有任何解释、标题或补充文字。

@@ -1,0 +1,62 @@
+你是 A 股 ETF 轮动因子研究专家。请基于当前演化状态，提出下一轮受控搜索计划。
+
+当前系统只演化：
+def compute_features(raw_features): ...
+
+允许使用的 ETF features：
+{% for feature in allowed_features -%}
+- {{ feature }}
+{% endfor %}
+
+允许研究方向：
+{% for category in allowed_categories -%}
+- {{ category }}
+{% endfor %}
+
+必须避免未转译的个股基本面、ROE/PB/PE、L2订单、新闻情绪、BERT、LightGBM/XGBoost、替代数据、仓位、止损、调仓、现金管理。
+
+当前演化状态：
+- best_score: {{ state.best_score }}
+- stagnation_level: {{ state.stagnation_level }}
+- stagnation_rounds: {{ state.stagnation_rounds }}
+- dominant_category: {{ state.dominant_category }}
+- factor_diversity: {{ state.factor_diversity }}
+- kb_active_entries: {{ state.kb_active_entries }}
+
+当前 best 因子代码片段：
+```python
+{{ best_program_code }}
+```
+
+上一轮搜索拒绝/边缘结果摘要：
+{% if rejection_feedback %}
+{% for item in rejection_feedback -%}
+- query={{ item.query }} | reason={{ item.reject_reason }} | suggested={{ item.suggested_query }}
+{% endfor %}
+{% else %}
+- 无
+{% endif %}
+
+请输出 JSON，不要输出其他文字。Schema：
+{
+  "diagnosis": "本轮应该重点补充什么 ETF 因子知识",
+  "intents": [
+    {
+      "problem_focus": "LOW_SCORE|RETURN_LOW|CALMAR_LOW|DRAWDOWN_HIGH|WORST_PERIOD_LOSS|PROFIT_FOLDS_LOW|TRADE_TOO_LOW|TRADE_TOO_HIGH|CONSISTENCY_LOW",
+      "research_angle": "risk_adjusted_momentum|flow_confirmation|volatility_defensive|mean_reversion|premium_sentiment|multi_timeframe_momentum|regime_proxy|composite|optional_global_flow",
+      "must_use_etf_features": ["momentum_60d", "volatility_20d"],
+      "queries": [
+        {
+          "tool": "academic_paper|web_search|market_regime|tushare_factor",
+          "query": "A股 行业ETF 轮动策略 动量 风险优化 研报",
+          "reason": "为什么这个 query 能找到可转译到 ETF features 的知识"
+        }
+      ]
+    }
+  ]
+}
+
+要求：
+- 最多输出 {{ max_queries }} 个 query。
+- query 必须围绕 A股 ETF、行业ETF、宽基ETF、ETF轮动、动量、波动、折溢价、基金份额、资金流、均线状态代理。
+- 如果上一轮搜索被拒绝，必须具体改写关键词，不要重复同样 query。

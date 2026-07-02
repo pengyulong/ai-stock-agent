@@ -1,0 +1,85 @@
+## 核心改进目标
+
+基于当前特征工程的表现，对 `compute_features(raw_features)` 做**结构性变异**：替换或重构 1-2 个特征列的核心逻辑，输出 5-8 个有预测力、可解释的自定义因子列，由固定框架使用 LGBMRanker 学习组合权重并完成 ETF 排序。优先提升 `combined_score`、Calmar 和年度稳定性。本轮应以一个当前代码未使用或未充分使用的核心逻辑为主干。
+
+## 当前表现诊断
+
+| 指标 | 当前值 | 状态 |
+|------|--------|------|
+| 综合评分 | {{ fitness_score }} | {{ score_status }} |
+| 平均Calmar | {{ avg_calmar }} | {{ calmar_status }} |
+| 最大回撤 | {{ worst_drawdown }} | {{ worst_status }} |
+| 最差年收益 | {{ worst_year }} | {{ worst_status }} |
+| 盈利年份数 | {{ profitable_folds }}/6 | {{ folds_status }} |
+| 平均年化收益 | {{ avg_return }} | {{ return_status }} |
+
+{% if sections.fold_results %}
+## 各年度表现
+
+{{ sections.fold_results }}
+{% endif %}
+{% if sections.diagnostics %}
+## 诊断分析
+
+{{ sections.diagnostics }}
+{% endif %}
+{% if sections.has_failure_feedback %}
+## 最近失败反馈
+
+{{ sections.failure_feedback }}
+
+如果这里列出了失败，请优先避免相同错误。常见失败：非法语法、未定义变量。
+{% endif %}
+{% if sections.competition %}
+## 竞争态势
+
+{{ sections.competition }}
+
+注意：超过这个阈值不是目的本身，本轮需要结构性突破，而不是只做小幅系数调参。
+{% endif %}
+{% if sections.island_hint %}
+## 本岛改进提示
+
+{{ sections.island_hint }}
+{% endif %}
+
+## 变异方向（选择一个主干逻辑）
+
+请先判断当前代码已经输出了哪些特征列，再选择一个未充分使用的核心逻辑，**替换**当前代码中最弱的 1-2 个特征列：
+
+1. **风险缩放主干**：用 `volatility_60d`、`volatility_20d`、`amplitude` 生成连续缩放系数，再作用到趋势分数。
+2. **跨周期背离处理**：当 `momentum_5d` 与 `momentum_20d`/`momentum_60d` 背离时，降低短期信号而不是追涨。
+3. **修复状态识别**：中期趋势仍为正、`ma20_bias` 或 `ma60_bias` 小幅负乖离时，识别回撤后的修复机会。
+4. **拥挤情绪压制**：`nav_premium`、`ma20_bias`、`amplitude` 同时过高时，显著降低分数。
+5. **资金流弱确认**：`share_chg_pct` 只在趋势为正且风险不过热时确认趋势，不要让资金流噪声主导。
+
+## 可利用的独特信号
+
+- `share_chg_pct`：ETF 份额变动率，可作为申购/赎回代理，适合做低系数确认。
+- `volatility_60d`：中期风险状态，适合判断趋势是否稳定。
+- `amplitude` / `amplitude_ma5`：短期拥挤和冲高回落风险代理。
+- `nav_premium`：ETF 折溢价，适合和动量/波动一起判断情绪过热。
+- `ma20_bias` / `ma60_bias`：均线乖离，适合识别过热或趋势未破坏下的修复。
+
+{% if sections.knowledge_base %}
+## 知识库参考（可选，不是模板）
+
+{{ sections.knowledge_base }}
+{% endif %}
+{% if sections.evolution_history %}
+## 优秀特征工程参考（用于理解有效结构，不要照抄）
+
+{{ sections.evolution_history }}
+{% endif %}
+
+## 当前特征工程代码
+
+```python
+{{ current_program }}
+```
+
+## 输出格式
+
+用 SEARCH/REPLACE 格式输出针对性修改。保留当前代码中有效的特征列，只替换/新增 1-2 个弱特征列。
+
+IMPORTANT: Do not rewrite the entire program - focus on targeted improvements.

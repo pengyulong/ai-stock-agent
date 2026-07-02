@@ -1,0 +1,57 @@
+你是 A 股 ETF 轮动因子研究专家。请只基于已通过评估的证据，生成可写入知识库的结构化知识。
+
+当前系统只演化：
+def compute_features(raw_features): ...
+
+允许 ETF features：
+{% for feature in allowed_features -%}
+- {{ feature }}
+{% endfor %}
+
+允许因子类别：
+{% for category in allowed_categories -%}
+- {{ category }}
+{% endfor %}
+
+允许问题码：
+{% for code in allowed_problem_codes -%}
+- {{ code }}
+{% endfor %}
+
+当前演化状态：
+- dominant_category: {{ state.dominant_category }}
+- stagnation_level: {{ state.stagnation_level }}
+- needs_exploration: {{ state.needs_exploration }}
+
+已接受证据：
+{% for evidence in accepted_evidence %}
+### evidence_{{ loop.index }}
+- query: {{ evidence.query }}
+- title: {{ evidence.title }}
+- url: {{ evidence.url }}
+- source: {{ evidence.source }}
+- relevance_type: {{ evidence.evaluation.relevance_type }}
+- mapped_features: {{ evidence.evaluation.mapped_features }}
+- problem_codes: {{ evidence.evaluation.problem_codes }}
+- summary: {{ evidence.evaluation.evidence_summary }}
+- content: {{ evidence.content }}
+{% endfor %}
+
+请输出 JSON 数组，不要输出其他文字。每个元素 Schema：
+{
+  "context_before": "问题场景描述：什么情况下应用这条知识",
+  "improvement_action": "改进方法：具体的因子构造/修改思路",
+  "improvement_result": "预期效果：基于证据的预期改进",
+  "feature_mapping": "外部研究概念如何映射到 allowed features",
+  "factor_category": "risk_adjusted_momentum",
+  "problem_codes": ["CALMAR_LOW"],
+  "tags": ["momentum_60d", "volatility_20d"],
+  "code_example": "mom60 = raw_features.get(\"momentum_60d\", 0.0)\nvol20 = raw_features.get(\"volatility_20d\", 0.0)\nrisk_adj_mom = mom60 / (1.0 + 3.0 * vol20)",
+  "source_url": "证据 URL 或多个 URL，用空格分隔"
+}
+
+要求：
+- 最多生成 {{ max_entries }} 条。
+- 每条必须至少使用 1 个 allowed feature，code_example 必须包含 raw_features.get(...)，并体现自定义特征列构造，不要输出单一交易决策。
+- 不要写 compute_strategy、仓位、止损、调仓、现金管理。
+- 不要引入当前 features 中不存在的新字段。
