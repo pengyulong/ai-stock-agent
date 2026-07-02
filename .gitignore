@@ -63,3 +63,8 @@ findings.md
 progress.md
 task_plan.md
 IMPLEMENTATION_PLAN.md
+.spec-workflow/
+docs/superpowers/plans/
+docs/superpowers/specs/
+knowledge_base/seed_knowledge_bak.json
+knowledge_base/seed_knowledge_new.json
